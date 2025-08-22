@@ -1,0 +1,44 @@
+# Mac Battery Status CLI Tool Requirements
+# Core Python dependencies for the Mac Battery CLI project
+
+# No external dependencies required for core functionality
+# The tool uses only Python standard library modules:
+# - argparse (command-line argument parsing)
+# - subprocess (system command execution)
+# - json (JSON data handling)
+# - re (regular expressions)
+# - datetime (date and time handling)
+# - typing (type hints)
+# - sys (system-specific parameters)
+# - dataclasses (data class decorators)
+# - os (operating system interface)
+# - pathlib (object-oriented filesystem paths)
+# - csv (CSV file handling)
+
+# Optional dependencies for enhanced functionality:
+
+# For timezone handling (if named timezones are needed)
+# pytz>=2023.3
+
+# For colored terminal output (alternative to built-in ANSI codes)
+# colorama>=0.4.6
+
+# For advanced logging features
+# loguru>=0.7.0
+
+# For configuration file validation
+# pydantic>=2.0.0
+
+# For testing (development only)
+pytest>=7.0.0
+pytest-cov>=4.0.0
+
+# For code formatting and linting (development only)
+black>=23.0.0
+flake8>=6.0.0
+mypy>=1.0.0
+
+# Note: This project is designed to work with Python's standard library
+# to minimize external dependencies and ensure compatibility across
+# different macOS systems. External packages listed above are optional
+# and can be installed if additional features are needed.
