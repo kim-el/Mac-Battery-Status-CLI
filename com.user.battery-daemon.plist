@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.user.battery-daemon</string>
+    
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/python3</string>
+        <string>/Users/kimen/Projects/Mac-Battery-Status-CLI/battery_daemon.py</string>
+        <string>--foreground</string>
+        <string>--interval</string>
+        <string>60</string>
+    </array>
+    
+    <key>WorkingDirectory</key>
+    <string>/Users/kimen/Projects/Mac-Battery-Status-CLI</string>
+    
+    <key>RunAtLoad</key>
+    <true/>
+    
+    <key>KeepAlive</key>
+    <true/>
+    
+    <key>StandardOutPath</key>
+    <string>/tmp/battery_daemon.log</string>
+    
+    <key>StandardErrorPath</key>
+    <string>/tmp/battery_daemon.log</string>
+    
+    <key>ProcessType</key>
+    <string>Background</string>
+    
+    <key>ThrottleInterval</key>
+    <integer>10</integer>
+</dict>
+</plist>

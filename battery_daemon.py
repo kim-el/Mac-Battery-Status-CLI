@@ -10,10 +10,13 @@ import sys
 import os
 import subprocess
 from datetime import datetime
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '.internal'))
 from efficient_collector import EfficientBatteryCollector
 
 class BatteryDaemon:
-    def __init__(self, collection_interval: int = 300):  # 5 minutes default
+    def __init__(self, collection_interval: int = 60):  # 1 minute default
         self.collection_interval = collection_interval
         self.collector = EfficientBatteryCollector()
         self.running = True
@@ -63,6 +66,9 @@ class BatteryDaemon:
                 # Efficient collection
                 collection_start = time.time()
                 success = self.collector.collect_current_state()
+                
+                # Process events into sessions immediately after collection
+                self.collector.process_recent_events_into_sessions(hours_back=24)
                 collection_time = (time.time() - collection_start) * 1000
                 
                 self._log(f"Collection: {'✓' if success else '✗'} ({collection_time:.1f}ms)")

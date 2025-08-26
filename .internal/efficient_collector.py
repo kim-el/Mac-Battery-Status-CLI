@@ -92,8 +92,8 @@ class EfficientBatteryCollector:
     
     def assign_session_to_day(self, start_time: datetime, end_time: datetime) -> str:
         """
-        Assign session to correct day using cross-midnight logic from media organizer
-        Sessions belong to their start date unless there's a significant gap
+        Assign session to correct day using proper cross-midnight logic
+        Sessions after midnight belong to the new day
         """
         # Check if crossed midnight
         crossed_midnight = start_time.date() != end_time.date()
@@ -101,12 +101,20 @@ class EfficientBatteryCollector:
         if not crossed_midnight:
             return start_time.strftime('%Y-%m-%d')
         
-        # Calculate time gap in hours
-        duration_hours = (end_time - start_time).total_seconds() / 3600
+        # For cross-midnight sessions, use smarter logic:
+        # - If session starts before midnight (e.g., 11:30 PM), assign to start date
+        # - If session starts after midnight (e.g., 2:00 AM), assign to end date (new day)
+        # - Use 3 AM as the cutoff - sessions starting before 3 AM likely belong to previous day
         
-        # If session crosses midnight but is short (< 4 hours), assign to start date
-        # If long session (>= 4 hours), it's likely charging overnight - still assign to start date
-        return start_time.strftime('%Y-%m-%d')
+        if start_time.hour >= 3:
+            # Session starts 3 AM or later - definitely belongs to start date
+            return start_time.strftime('%Y-%m-%d')
+        elif start_time.hour <= 2:
+            # Session starts between midnight and 3 AM - belongs to the new day (end date)
+            return end_time.strftime('%Y-%m-%d')
+        else:
+            # Default to start date for edge cases
+            return start_time.strftime('%Y-%m-%d')
     
     def get_recent_power_events(self, minutes_back: int = 10) -> List[Dict]:
         """Get recent power management events efficiently"""
@@ -145,6 +153,90 @@ class EfficientBatteryCollector:
         except Exception as e:
             print(f"Power events collection failed: {e}")
             return []
+    
+    def process_recent_events_into_sessions(self, hours_back: int = 24):
+        """Process recent events into sessions using lid open/close events"""
+        try:
+            # Get recent events that could form sessions
+            cursor = self.conn.execute("""
+                SELECT timestamp, event_type, battery_level, is_charging 
+                FROM battery_events 
+                WHERE datetime(timestamp) >= datetime('now', '-{} hours')
+                ORDER BY timestamp
+            """.format(hours_back))
+            
+            events = cursor.fetchall()
+            if not events:
+                return
+            
+            # Look for wake/sleep pairs to create sessions
+            sessions = []
+            current_wake = None
+            
+            for event in events:
+                timestamp_str, event_type, battery_level, is_charging = event
+                
+                if event_type in ['wake', 'display_on'] and current_wake is None:
+                    current_wake = {
+                        'timestamp': timestamp_str,
+                        'battery_level': battery_level,
+                        'is_charging': bool(is_charging)
+                    }
+                
+                elif event_type in ['sleep', 'display_off', 'clamshell_sleep'] and current_wake:
+                    # Create session from wake to sleep
+                    from datetime import datetime
+                    start_time = datetime.fromisoformat(current_wake['timestamp'].replace('Z', '+00:00'))
+                    end_time = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+                    
+                    duration_minutes = (end_time - start_time).total_seconds() / 60
+                    
+                    if duration_minutes > 2:  # Only sessions longer than 2 minutes
+                        # Handle None battery levels
+                        start_battery = current_wake['battery_level'] or 0
+                        end_battery = battery_level or 0
+                        battery_usage = start_battery - end_battery
+                        usage_rate = (battery_usage / duration_minutes * 60) if duration_minutes > 0 else 0
+                        
+                        session_date = self.assign_session_to_day(start_time, end_time)
+                        
+                        sessions.append({
+                            'date': session_date,
+                            'start_time': start_time.isoformat(),
+                            'end_time': end_time.isoformat(),
+                            'start_battery': start_battery,
+                            'end_battery': end_battery,
+                            'duration_minutes': duration_minutes,
+                            'battery_usage': battery_usage,
+                            'usage_rate_per_hour': usage_rate,
+                            'is_charging': current_wake['is_charging']
+                        })
+                    
+                    current_wake = None
+            
+            # Store new sessions
+            for session in sessions:
+                try:
+                    self.conn.execute("""
+                        INSERT OR REPLACE INTO battery_sessions 
+                        (date, start_time, end_time, start_battery, end_battery, 
+                         duration_minutes, battery_usage, usage_rate_per_hour)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """, (
+                        session['date'], session['start_time'], session['end_time'],
+                        session['start_battery'], session['end_battery'],
+                        session['duration_minutes'], session['battery_usage'],
+                        session['usage_rate_per_hour']
+                    ))
+                except Exception as e:
+                    print(f"Failed to store session: {e}")
+            
+            self.conn.commit()
+            if sessions:
+                print(f"Processed {len(sessions)} sessions from recent events")
+                
+        except Exception as e:
+            print(f"Session processing failed: {e}")
     
     def collect_current_state(self) -> bool:
         """Single efficient collection of current state"""
