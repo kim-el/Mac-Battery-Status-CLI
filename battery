@@ -1,0 +1,49 @@
+#!/usr/bin/env python3
+"""
+Simple Battery Status CLI
+Usage: 
+  battery status                 # Today's timeline
+  battery status 2025-08-22      # Specific date timeline
+"""
+
+import sys
+import argparse
+from datetime import datetime, timedelta
+from battery_cli_sqlite import BatteryAnalyzer
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage:")
+        print("  battery status                 # Today's timeline") 
+        print("  battery status 2025-08-22      # Specific date timeline")
+        sys.exit(1)
+    
+    if sys.argv[1] != "status":
+        print("Invalid command. Use 'battery status'")
+        sys.exit(1)
+    
+    analyzer = BatteryAnalyzer()
+    
+    # Determine date
+    if len(sys.argv) == 2:
+        # Today
+        target_date = datetime.now().strftime('%Y-%m-%d')
+    elif len(sys.argv) == 3:
+        # Specific date
+        date_arg = sys.argv[2]
+        try:
+            # Validate date format
+            datetime.strptime(date_arg, '%Y-%m-%d')
+            target_date = date_arg
+        except ValueError:
+            print("Invalid date format. Use YYYY-MM-DD")
+            sys.exit(1)
+    else:
+        print("Too many arguments")
+        sys.exit(1)
+    
+    # Always show timeline format
+    analyzer.display_sessions_for_date(target_date, "timeline")
+
+if __name__ == "__main__":
+    main()
